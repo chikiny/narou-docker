@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自宅サーバーへの導入手順書（Cloudflare Tunnel）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+<script>document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('pre code[class*="language-"]').forEach(el=>hljs.highlightElement(el)));</script>
+<style>
+:root{--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--bg:#fff;--soft:#f6f8fa;--accent:#0969da;--accent-soft:#ddf4ff;--warn:#9a6700;--warn-soft:#fff8c5}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:'Noto Sans JP',system-ui,sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+.layout{display:flex;max-width:1200px;margin:0 auto;gap:40px;padding:0 24px}
+nav.toc{position:sticky;top:0;align-self:flex-start;width:260px;flex:none;max-height:100vh;overflow-y:auto;padding:32px 0;font-size:13.5px}
+nav.toc .toc-title{font-weight:700;color:var(--muted);letter-spacing:.06em;margin-bottom:8px}
+nav.toc ul{list-style:none;margin:0;padding-left:0}
+nav.toc ul ul{padding-left:14px}
+nav.toc li{margin:3px 0}
+nav.toc a{color:var(--muted);text-decoration:none}
+nav.toc a:hover{color:var(--accent)}
+main{flex:1;min-width:0;max-width:820px;padding:32px 0 96px}
+header.doc{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:32px}
+header.doc h1{font-size:2rem;line-height:1.35;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px;color:var(--muted)}
+.meta b{font-weight:500;color:var(--fg)}
+.badge{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:500;background:var(--accent-soft);color:var(--accent)}
+h2{font-size:1.5rem;margin:48px 0 16px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:1.2rem;margin:32px 0 12px}
+h4{font-size:1.05rem;margin:24px 0 8px}
+a{color:var(--accent)}
+p,ul,ol{margin:0 0 16px}
+li{margin:4px 0}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:var(--soft);padding:.15em .4em;border-radius:4px}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.55;margin:0 0 20px}
+pre code{background:none;padding:0;font-size:13.5px}
+pre code.hljs{background:none;padding:0}
+pre.mermaid{background:none;border:none;text-align:center}
+table{border-collapse:collapse;width:100%;margin:0 0 20px;font-size:14.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:700}
+tr:nth-child(even) td{background:#fbfcfd}
+blockquote{margin:0 0 20px;padding:12px 16px;border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
+blockquote p:last-child{margin-bottom:0}
+figure{margin:24px 0;text-align:center}
+img{max-width:100%;height:auto}
+figcaption{font-size:13.5px;color:var(--muted);margin-top:6px}
+hr{border:none;border-top:1px solid var(--line);margin:32px 0}
+.katex-display{overflow-x:auto;overflow-y:hidden}
+@media (max-width:900px){nav.toc{display:none}.layout{padding:0 16px}}
+@media print{nav.toc{display:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc"><div class="toc-title">目次</div>
+<ul>
+<li><a href="#全体像" id="toc-全体像">0. 全体像</a></li>
+<li><a href="#初回手順" id="toc-初回手順">1. 初回手順</a>
+<ul>
+<li><a href="#前提の確認" id="toc-前提の確認">1-1. 前提の確認</a></li>
+<li><a href="#リポジトリを取ってくる"
+id="toc-リポジトリを取ってくる">1-2. リポジトリを取ってくる</a></li>
+<li><a href="#mac-から小説フォルダを移す"
+id="toc-mac-から小説フォルダを移す">1-3. Mac
+から小説フォルダを移す</a></li>
+<li><a href="#lan-内で動かして確認する"
+id="toc-lan-内で動かして確認する">1-4. LAN 内で動かして確認する</a></li>
+<li><a href="#web-ui-にパスワードを設定する"
+id="toc-web-ui-にパスワードを設定する">1-5. WEB UI
+にパスワードを設定する</a></li>
+<li><a href="#トンネルを作りトークンを控える"
+id="toc-トンネルを作りトークンを控える">1-6.
+トンネルを作り、トークンを控える</a></li>
+<li><a href="#ドメインをアプリにつなぐpublished-application"
+id="toc-ドメインをアプリにつなぐpublished-application">1-7.
+ドメインをアプリにつなぐ（Published application）</a></li>
+<li><a href="#推奨自分だけが開けるようにするcloudflare-access"
+id="toc-推奨自分だけが開けるようにするcloudflare-access">1-8.（推奨）自分だけが開けるようにする（Cloudflare
+Access）</a></li>
+<li><a href="#外から確認する" id="toc-外から確認する">1-9.
+外から確認する</a></li>
+</ul></li>
+<li><a href="#ふだんの運用" id="toc-ふだんの運用">2. ふだんの運用</a>
+<ul>
+<li><a href="#epub-を受け取る" id="toc-epub-を受け取る">EPUB
+を受け取る</a></li>
+<li><a href="#自動更新" id="toc-自動更新">自動更新</a></li>
+<li><a href="#アプリを新しい版に更新する"
+id="toc-アプリを新しい版に更新する">アプリを新しい版に更新する</a></li>
+<li><a href="#状態とログを見る"
+id="toc-状態とログを見る">状態とログを見る</a></li>
+</ul></li>
+<li><a href="#再構築手順" id="toc-再構築手順">3. 再構築手順</a></li>
+<li><a href="#確認済みのこと未確認のこと"
+id="toc-確認済みのこと未確認のこと">確認済みのこと・未確認のこと</a></li>
+</ul>
+</nav>
+<main>
+<header class="doc">
+<h1>自宅サーバーへの導入手順書（Cloudflare Tunnel）</h1>
+<div class="meta">
+<span>プロジェクト: <b>narou_docker</b></span>
+<span>原本: <b><code>docs/self-hosting.md</code></b></span>
+<span>最終更新: <b>2026-11-27</b></span>
+<span class="badge">手順書</span>
+</div>
+</header>
+<p>自宅の Ubuntu サーバー（<code>ssh ubuntu</code>）で Narou.rb
+を動かし、Cloudflare で取得したドメインから WEB UI
+を開けるようにする手順です。</p>
+<ul>
+<li><a href="#1-初回手順">1. 初回手順</a>:
+はじめて導入するときに上から順に行います。</li>
+<li><a href="#2-ふだんの運用">2. ふだんの運用</a>: 更新・ログ・EPUB
+の受け取り。</li>
+<li><a href="#3-再構築手順">3. 再構築手順</a>:
+サーバーの入れ直しや買い替えで、環境を立ち上げ直すときに行います。</li>
+</ul>
+<p>ドメインは <code>y2privateserver.link</code>、このアプリの公開 URL は
+<code>https://novelmanager.y2privateserver.link/</code>
+とします（サブドメインは好みで変えてかまいません）。</p>
+<h2 id="全体像">0. 全体像</h2>
+<pre><code class="language-plaintext">ブラウザ ──HTTPS──&gt; Cloudflare ──(トンネル)──&gt; 自宅サーバー
+                                                ├─ cloudflared コンテナ
+                                                ├─ narou コンテナ（WEB UI :33000 / WebSocket :33001）
+                                                ├─ epub-sorter コンテナ（EPUB の振り分け）
+                                                └─ scheduler コンテナ（毎日の自動更新）
+
+~/narou_rb/
+├── narou-docker/     このリポジトリ（.env もここ）
+├── novel/            小説フォルダ（Mac の /Users/chikiny/convert_mobi/narou/novel を移したもの）
+└── convert_output/   変換した EPUB の置き場 → 04_epub/（連載中）か 05_epub_end/（完結・凍結）へ</code></pre>
+<ul>
+<li>事実: Cloudflare Tunnel は、サーバー側の <code>cloudflared</code> が
+Cloudflare へ外向きに接続する仕組みなので、ルーターのポート開放や固定 IP
+は要りません（<a
+href="https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/">Cloudflare
+Tunnel</a>）。</li>
+<li>事実: <code>cloudflared</code> は <code>docker-compose.yml</code> の
+<code>cloudflared</code> サービスとして動かし、<code>tunnel</code>
+プロファイルを付けたときだけ起動します。</li>
+<li>事実: Narou.rb の WEB UI は画面（33000）とは別に、進捗表示用の
+WebSocket（33001）を使います。トンネル経由（https・ポート指定なし）で開いたときは、Fork
+版の Narou.rb が <code>wss://&lt;ホスト&gt;/ws/</code>
+に接続するので、トンネル側で <code>/ws</code> を 33001
+に振り分けます（<a
+href="#1-7-ドメインをアプリにつなぐpublished-application">1-7</a>）。</li>
+<li>事実: 小説データはホストの <code>~/narou_rb/novel</code>
+に直接置かれます（Docker ボリュームではありません）。サーバーの
+<code>/home/chikiny</code> は既存の Samba で共有されているので、Mac から
+<code>~/narou_rb/convert_output</code> の EPUB を取り出せます。</li>
+</ul>
+<h2 id="初回手順">1. 初回手順</h2>
+<h3 id="前提の確認">1-1. 前提の確認</h3>
+<p>サーバーには Docker と Docker Compose
+が入っている前提です（<code>solt_calculation</code> の <a
+href="https://github.com/chikiny/solt_calculation/blob/master/docs/self-hosting.md">1-2</a>
+で導入済み）。</p>
+<pre><code class="language-sh">ssh ubuntu
+docker compose version
+id    # uid=1000(chikiny) gid=1000(chikiny) であることを確認（違えば .env の PUID / PGID を合わせる）</code></pre>
+<h3 id="リポジトリを取ってくる">1-2. リポジトリを取ってくる</h3>
+<pre><code class="language-sh">ssh ubuntu
+mkdir -p ~/narou_rb/novel ~/narou_rb/convert_output
+git clone https://github.com/chikiny/narou-docker.git ~/narou_rb/narou-docker
+cd ~/narou_rb/narou-docker
+cp .env.example .env
+chmod 600 .env
+vim .env     # NOVEL_DIR / CONVERT_OUTPUT_DIR を確認（既定は ~/narou_rb/novel と ~/narou_rb/convert_output）</code></pre>
+<h3 id="mac-から小説フォルダを移す">1-3. Mac から小説フォルダを移す</h3>
+<p>二重に更新しないよう、Mac 側の narou（WEB UI
+や定期実行）を止めてから行います。</p>
+<pre><code class="language-sh"># Mac で実行
+# Mac で、このリポジトリを clone した場所から実行する（転送先は空であること）
+python3 scripts/migrate-novel.py /Users/chikiny/convert_mobi/narou/novel ubuntu narou_rb/novel</code></pre>
+<ul>
+<li><p>事実: <code>migrate-novel.py</code> は、rsync での転送 →
+サーバーでファイル名を NFC
+に揃える（<code>scripts/nfc-filenames.py</code>）→ 名前が長すぎて rsync
+が作れなかったファイルを NFC 名で個別に転送 →
+両側のファイル一覧の照合、を順に行います。最後に
+<code>不足 0 / 余分 0</code> と出れば完了です。</p></li>
+<li><p>事実: Mac で作られたファイル名には、濁点などが分解された NFD
+形式のものが混ざっています（2026-10-05 時点で約 13.6 万件中 約 3.5
+万件。「小説データ」フォルダ自体も NFD）。macOS
+は正規化の違いを無視して開けますが、Linux はバイト列で比べるので、narou
+の管理データ（NFC）からフォルダを見つけられず、別のフォルダを作ってしまいます。転送後に必ず
+NFC に揃えてください。</p></li>
+<li><p>事実: NFD は濁点 1 文字ぶん長くなるため、長い作品名では
+Linux（ext4）のファイル名の上限 255 バイトを超え、rsync
+では作れないものがあります（2026-10-05 時点で 5 件）。NFC
+にすると収まります。</p></li>
+<li><p>事実: 揃えた後の転送先に rsync し直すと NFD
+名のファイルが別に作られてしまうので、やり直すときは転送先を空にしてから
+<code>migrate-novel.py</code> を実行してください。</p></li>
+<li><p>事実: 小説フォルダは約 10 GB あります（2026-10-04
+時点）。</p></li>
+<li><p>事実: <code>narou</code>
+コンテナは起動時に、小説フォルダの設定のうち環境に依存する値だけを書き換えます。</p>
+<ul>
+<li><code>.narousetting/global_setting.yaml</code>:
+<code>aozoraepub3dir</code> →
+<code>/aozoraepub3</code>（<code>server-port: 33000</code>、<code>server-bind: 0.0.0.0</code>
+も保証）</li>
+<li><code>.narou/local_setting.yaml</code>: <code>convert.copy-to</code>
+→ <code>/convert_output</code></li>
+</ul>
+<p>書き換えたときはログに <code>[init] ...</code> と出ます。Mac
+側の元フォルダは変更されません。</p></li>
+<li><p>事実: 小説フォルダの
+<code>webnovel/syosetu.org.yaml</code>（ハーメルンの作者名の上書き、<code>version: 1.2</code>）は、Fork
+版 3.9.4
+の同梱版（<code>version: 1.3</code>）に同じ内容を取り込んだので不要です。残しておくと、上書き側の
+<code>version</code> が同梱版より小さいため読み込まれず、update のたびに
+<code>/novel/webnovel/syosetu.org.yaml の内容が古いため読み込みをスキップしました</code>
+という ERROR が出ます（更新自体は同梱版の設定で続きます。2026-11-08
+確認）。移したあとは削除するか、<code>.yaml</code>
+以外の名前に変えてください（例:
+<code>syosetu.org.yaml.bak-v1.2</code>）。</p></li>
+</ul>
+<h3 id="lan-内で動かして確認する">1-4. LAN 内で動かして確認する</h3>
+<pre><code class="language-sh">ssh ubuntu
+cd ~/narou_rb/narou-docker
+docker compose up -d --build     # 初回は OpenSSL・boko・gem のビルドで時間がかかります
+docker compose ps
+docker compose logs narou --tail 30
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:33000/   # 200 なら OK</code></pre>
+<p>Mac のブラウザから確認したいときは、<code>.env</code> の
+<code>NAROU_BIND_ADDR</code> をサーバーの LAN IP（例:
+<code>192.168.0.36</code>）にして <code>docker compose up -d</code>
+し直し、<code>http://192.168.0.36:33000/</code> を開きます。</p>
+<h3 id="web-ui-にパスワードを設定する">1-5. WEB UI
+にパスワードを設定する</h3>
+<p>トンネルで公開する前に、WEB UI の <strong>環境設定 &gt; 詳細設定 &gt;
+サーバ</strong> で Digest
+認証（<code>server-digest-auth.*</code>）を設定します。</p>
+<ul>
+<li>事実: 設定したら <code>.env</code> の <code>NAROU_WEB_USER</code> /
+<code>NAROU_WEB_PASSWORD</code>
+にも同じものを入れ、<code>docker compose up -d</code> で
+<code>scheduler</code>
+に反映させてください（自動更新の依頼に使います）。</li>
+<li>事実: Narou.rb の Digest
+認証がかかるのは画面（33000）だけで、WebSocket（33001）にはかかりません。外部公開するときは
+<a href="#1-8推奨自分だけが開けるようにするcloudflare-access">1-8</a> の
+Cloudflare Access でホスト全体を守ってください。</li>
+</ul>
+<h3 id="トンネルを作りトークンを控える">1-6.
+トンネルを作り、トークンを控える</h3>
+<p>出典: <a
+href="https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/">Create
+a tunnel (dashboard)</a></p>
+<ol type="1">
+<li><p>Cloudflare ダッシュボードで <strong>Networking</strong> &gt;
+<strong>Tunnels</strong> を開き、<strong>Create a tunnel</strong>
+を押す。</p></li>
+<li><p>トンネル名（例: <code>home-narou</code>）を入れて <strong>Create
+Tunnel</strong>。</p></li>
+<li><p>接続方法で <strong>Docker</strong> を選び、表示されたコマンドの
+<code>--token</code> の後ろ（<code>eyJ</code>
+で始まる文字列）だけをコピーする。<strong>表示されたコマンドは実行しない</strong>。</p></li>
+<li><p>サーバーの <code>~/narou_rb/narou-docker/.env</code> の
+<code>TUNNEL_TOKEN=</code> に貼り付けて保存する。</p></li>
+<li><p>起動する。</p>
+<pre><code class="language-sh">cd ~/narou_rb/narou-docker
+docker compose --profile tunnel up -d
+docker compose --profile tunnel logs cloudflared --tail 20   # "Registered tunnel connection" が出れば接続済み</code></pre></li>
+</ol>
+<ul>
+<li>事実: リポジトリは公開されているので、<code>.env</code>
+は絶対にコミットしないでください（<code>.gitignore</code>
+で除外済み）。</li>
+<li>推測: <code>solt_calculation</code>
+とは別のトンネルにしておくと、片方を止めたりトークンを作り直したりしても、もう片方に影響しません。</li>
+</ul>
+<h3 id="ドメインをアプリにつなぐpublished-application">1-7.
+ドメインをアプリにつなぐ（Published application）</h3>
+<p><strong>Networking</strong> &gt; <strong>Tunnels</strong>
+で作ったトンネルを選び、<strong>Routes</strong> タブの <strong>Add
+route</strong> &gt; <strong>Published application</strong> で次の 2
+つを追加します。<strong><code>/ws</code>
+の行が上</strong>（先に評価される）になるようにしてください。</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>順</th>
+<th>Subdomain</th>
+<th>Domain</th>
+<th>Path</th>
+<th>Service URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>novelmanager</code></td>
+<td><code>y2privateserver.link</code></td>
+<td><code>^/ws</code></td>
+<td><code>http://narou:33001</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>novelmanager</code></td>
+<td><code>y2privateserver.link</code></td>
+<td>（空欄）</td>
+<td><code>http://narou:33000</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>事実: Service URL は <code>cloudflared</code>
+コンテナから見た場所なので、サービス名 <code>narou</code>
+で指定します。</li>
+<li>事実: Cloudflare Tunnel は WebSocket をそのまま中継します。</li>
+<li>未確認: ダッシュボードでのルートの並び順の変え方。並び順が逆だと
+<code>/ws</code> も 33000 に行き、WEB UI
+のコンソール（進捗表示）が動きません。</li>
+</ul>
+<h3
+id="推奨自分だけが開けるようにするcloudflare-access">1-8.（推奨）自分だけが開けるようにする（Cloudflare
+Access）</h3>
+<p>出典: <a
+href="https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/">Self-hosted
+public application</a></p>
+<p><code>solt_calculation</code> の <a
+href="https://github.com/chikiny/solt_calculation/blob/master/docs/self-hosting.md">1-7</a>
+と同じ手順で、<code>novelmanager.y2privateserver.link</code> に Access
+のアプリケーションを作り、Include の <strong>Emails</strong>
+に自分のメールアドレスだけを入れます。One-time PIN
+の設定は済んでいるので追加不要です。</p>
+<h3 id="外から確認する">1-9. 外から確認する</h3>
+<ol type="1">
+<li>外出先（またはモバイル回線）のブラウザで
+<code>https://novelmanager.y2privateserver.link/</code> を開く。</li>
+<li>小説の一覧が出て、画面下のコンソールに「更新」などの進捗が流れることを確認する（WebSocket
+が通っている確認）。</li>
+</ol>
+<h2 id="ふだんの運用">2. ふだんの運用</h2>
+<h3 id="epub-を受け取る">EPUB を受け取る</h3>
+<ul>
+<li><p><code>epub-sorter</code> は
+<code>~/narou_rb/convert_output</code> 直下の EPUB を見張り、書き込みが
+15
+秒（<code>EPUB_SETTLE_SECONDS</code>）止まったら作品の状態で振り分けます。</p>
+<ul>
+<li><code>04_epub/</code>: 連載中で、凍結していない作品</li>
+<li><code>05_epub_end/</code>: 完結した作品、または凍結した作品</li>
+</ul></li>
+<li><p>作品は narou と同じ命名規則でファイル名から特定します（分割された
+<code>書名_2.epub</code>
+なども同じ作品）。行き先の同名ファイルは上書きし、反対側のフォルダにある同じ作品の
+EPUB（本体と <code>_2</code>・<code>_3</code>
+などの分割ファイル）を消します。完結や凍結で状態が変わったあとに変換し直すと、古いほうのフォルダから消えます。</p></li>
+<li><p>作品が特定できない EPUB（一致する作品がない、または 2
+つ以上ある）は <code>convert_output</code>
+直下に残り、ファイルが更新されるまで再試行しません。理由は
+<code>docker compose logs epub-sorter</code>
+の「振り分けできません」の行で確認できます。名前に改行やタブを含む EPUB
+も同じく直下に残ります。</p></li>
+<li><p>narou
+が管理ファイルを保存している最中に判定した場合などは、その回は何も動かさず、次の回（次のイベントか
+10
+分ごとの見直し）にやり直します（ログは「作品の判定に失敗しました」「判定できませんでした」）。</p></li>
+<li><p>小説フォルダは読み取り専用でマウントしています（<code>epub-sorter</code>
+は小説データを書き換えません）。</p></li>
+<li><p>Mac からは Samba 共有の <code>narou_rb/convert_output</code> に
+EPUB が見えます。</p></li>
+<li><p><code>convert_output</code> 直下に残っている EPUB
+を、いますぐ振り分け直す:</p>
+<pre><code class="language-sh">docker compose exec epub-sorter epub-sorter.sh --once</code></pre>
+<p>対象は直下にある EPUB だけです（常駐している <code>epub-sorter</code>
+が再試行しないと決めたものも含めて、もう一度判定します）。常駐している
+<code>epub-sorter</code> が動いたままで実行してかまいません。</p></li>
+<li><p>すでに <code>04_epub/</code>・<code>05_epub_end/</code>
+に入っている EPUB は、<code>--once</code>
+でも動きません。凍結を切り替えた作品を反対側へ移すには、narou
+でその作品を変換し直します。新しい EPUB
+が直下に置かれて新しい側へ移り、古い側のものは消えます。</p></li>
+<li><p><code>kfx-watcher</code>
+から切り替えるときは、残った古いコンテナを消すため
+<code>docker compose --profile tunnel up -d --remove-orphans</code>
+で起動し直します。</p></li>
+</ul>
+<h3 id="自動更新">自動更新</h3>
+<ul>
+<li><code>scheduler</code> が毎日 <code>NAROU_UPDATE_TIMES</code>（既定
+<code>05:00</code>）に WEB UI へ「すべて更新」を依頼します。進捗は WEB
+UI のコンソールに出ます。</li>
+<li>今すぐ依頼する:
+<code>docker compose exec scheduler narou-scheduler.sh --now</code></li>
+<li>毎日 <code>NAROU_FULL_UPDATE_TIME</code>（既定
+<code>03:30</code>）に「毎日の処理」をします。キューが空になるのを待ってから凍結済みも含めて更新し（WEB
+UI
+の「凍結済みも更新」と同じ）、終わったらサイト上の最終投稿日で凍結を見直します。
+<ul>
+<li>最終投稿が <code>NAROU_FREEZE_AFTER_DAYS</code>（既定
+30）日以内の凍結中の作品は凍結を解除し、それより前の凍結されていない作品は凍結します。完結かどうかは見ません。最終投稿日の無い作品と、この更新で確認できなかった作品（403
+などで失敗したもの）は触りません。</li>
+<li>凍結すると epub-sorter はその作品の EPUB を
+<code>05_epub_end/</code> に振り分けます。</li>
+<li>毎日の処理の間に来た毎時の更新は飛ばします（ログに回数が出ます）。</li>
+<li>今すぐ行う:
+<code>docker compose exec scheduler narou-scheduler.sh --daily-now</code>（終わるまで戻りません）</li>
+</ul></li>
+</ul>
+<h3 id="アプリを新しい版に更新する">アプリを新しい版に更新する</h3>
+<pre><code class="language-sh">ssh ubuntu
+cd ~/narou_rb/narou-docker
+git pull
+docker compose --profile tunnel build --no-cache narou   # Fork の release ブランチを取り直す
+docker compose --profile tunnel up -d</code></pre>
+<ul>
+<li>事実: <code>--no-cache</code> を付けないと、Docker
+のキャッシュにより Fork の新しいコミットが入りません。</li>
+</ul>
+<h3 id="状態とログを見る">状態とログを見る</h3>
+<pre><code class="language-sh">docker compose --profile tunnel ps
+docker compose --profile tunnel logs --tail 50
+docker compose exec narou narou list     # narou の CLI も使えます</code></pre>
+<h2 id="再構築手順">3. 再構築手順</h2>
+<p>Cloudflare
+側（ドメイン・トンネル・公開ルート・Access）は残っているので、作り直すのはサーバー側だけです。</p>
+<ol type="1">
+<li>古いサーバーが動くなら、小説フォルダをサーバーの外へ退避する（例:
+Mac で
+<code>rsync -a ubuntu:narou_rb/novel/ ./novel-backup/</code>）。</li>
+<li>新しいサーバーに Docker を入れる。</li>
+<li><a href="#1-2-リポジトリを取ってくる">1-2</a>
+を行い、<code>.env</code> に <code>TUNNEL_TOKEN</code>
+を入れる（トークンは Tunnels の <strong>Overview</strong> &gt;
+<strong>Add a replica</strong> で再表示できる）。</li>
+<li>退避した小説フォルダを <code>~/narou_rb/novel</code> に戻す。</li>
+<li><code>docker compose --profile tunnel up -d --build</code>。</li>
+<li><a href="#1-9-外から確認する">1-9</a> で確認する。古いサーバーの
+<code>cloudflared</code> は止めてから手放す。</li>
+</ol>
+<h2 id="確認済みのこと未確認のこと">確認済みのこと・未確認のこと</h2>
+<ul>
+<li>確認済み（Mac の Docker Desktop、linux/amd64 イメージで実施）: <a
+href="test-report.md">test-report.md</a> を参照。</li>
+<li>未確認: 実際の Cloudflare
+アカウントでのトンネル接続、公開ルート（<code>/ws</code>
+の振り分け）、Access のログイン。</li>
+</ul>
+</main>
+</div>
+</body>
+</html>
