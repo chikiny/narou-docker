@@ -31,6 +31,7 @@
 - OpenSSL 3.6.5 をソースビルドし、Ruby の openssl gem をこれにリンク（後述）
 - Narou.rb: `gem specific_install -l https://github.com/chikiny/narou_rb -b release`
 - [AozoraEpub3](https://github.com/kyukyunyorituryo/AozoraEpub3) 1.1.1b26Q + OpenJDK 21
+- ImageMagick と Noto Sans CJK（題名だけの表紙を作るため）
 - [boko](https://github.com/chikiny/boko)（Fork、縦書き KFX 対応のコミットを固定。いまは自動変換には使っていない）
 
 ビルド時の主な引数（`Dockerfile` の `ARG`）:
@@ -41,6 +42,16 @@
 | `BOKO_REPO` / `BOKO_REF` | `https://github.com/chikiny/boko.git` / 縦書き KFX 対応のコミット |
 | `AOZORAEPUB3_VERSION` | `1.1.1b26Q` |
 | `OPENSSL_VERSION` | `3.6.5` |
+
+## 題名だけの表紙（narou-cover.rb）
+
+Kindle の一覧で作品を見分けやすくするため、各作品のフォルダに題名だけを書いた表紙 `cover.jpg` を置きます（narou は作品のフォルダの `cover.jpg` を表紙にします）。scheduler が、毎時の更新・毎日の処理のあと（キューが空になってから）に `bin/narou-cover.rb` を動かし、表紙を作った作品の変換を WEB UI の API（`/api/convert`）に依頼します。
+
+- 表紙: 1600×2560 の JPEG。白地に黒の太字（Noto Sans CJK Bold）で、枠に収まる大きさで中央に書きます。
+- 題名: `【…】`・`《…》`・宣伝や旧題の `（…）` を除き、最初の `～`・`〜`・`~`・`_` から後ろ（副題）を除きます。除いて空になる題名はそのまま使います。
+- 作ったことは作品のフォルダの `.cover-title` で覚え、題名が変わったら作り直します。`cover.*` があって `.cover-title` がない作品（人が置いた表紙）には触りません。
+- いますぐ動かす: `docker compose exec scheduler narou-scheduler.sh --cover-now`。作る予定だけを見る: `docker compose exec scheduler narou-cover.rb --dry-run`。
+- scheduler は表紙を書くため、小説フォルダを書き込みできるようにマウントしています（ほかには書き込みません）。
 
 ## EPUB の振り分け（epub-sorter）
 

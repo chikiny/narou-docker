@@ -66,6 +66,7 @@ RUN apt-get update \
       unzip \
       tzdata \
       imagemagick \
+      fonts-noto-cjk \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=openssl /opt/openssl /opt/openssl
