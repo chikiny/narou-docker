@@ -48,9 +48,18 @@ module NarouCover
     no_brackets = title.gsub(/【[^】]*】|《[^》]*》/, "")
                        .gsub(/（[^）]*）|\([^)]*\)/) { |m| m.match?(NOTICE) ? "" : m }
                        .gsub(/[ 　]+/, " ").strip
-    main = no_brackets.sub(/[～〜~_].*\z/m, "").strip
+    main = close_brackets(no_brackets.sub(/[～〜~_].*\z/m, "").strip)
     return main unless main.empty?
     no_brackets.delete("～〜~_").strip.then { |s| s.empty? ? title : s }
+  end
+
+  PAIRS = { "『" => "』", "「" => "」", "（" => "）", "(" => ")" }.freeze
+
+  # 副題を切ったせいで閉じていない括弧（『題名～副題』 → 『題名）の開きを除く
+  def close_brackets(text)
+    PAIRS.reduce(text) do |t, (open, close)|
+      (t.count(open) - t.count(close)).times.reduce(t) { |s, _| s.sub(open, "") }
+    end.strip
   end
 
   # 全角を 1、半角を 0.6 とした文字の幅
