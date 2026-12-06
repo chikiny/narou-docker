@@ -27,15 +27,18 @@ Encoding.default_external = Encoding::UTF_8
 module NarouCover
   WIDTH = 1600
   HEIGHT = 2560
-  BOX_W = 1280
-  BOX_H = 2000
-  MAX_POINTSIZE = 260
+  # 文字は真ん中の枠に収める。上下を大きくあけるのは、一覧の「NEW」の帯や、枠の形の違いで上下が切れても文字にかからないため
+  BOX_W = 1120
+  BOX_H = 1400
+  MAX_POINTSIZE = 220
   MIN_POINTSIZE = 40
   LINE_HEIGHT = 1.4
   # 行の頭に来てはいけない文字（前の行の末尾に付ける）
   NO_LINE_START = "、。，．・：；？！ー）」』】〉》〕…‥ゃゅょっャュョッぁぃぅぇぉァィゥェォ!?)]}:;,.".chars.freeze
   COVER_NAMES = %w[cover.jpg cover.png cover.jpeg].freeze
   MARKER = ".cover-title"
+  # 表紙の作りを変えたら上げる（.cover-title の 1 行目。違えば全作品で作り直す）
+  LAYOUT_VERSION = "2"
 
   module_function
 
@@ -98,17 +101,32 @@ module NarouCover
 
   ASCII_WORD = /[A-Za-z0-9][A-Za-z0-9'’:.\-!?&]*/
 
-  # 枠に収まる最大の文字の大きさと、行の分け方。英単語は途中で切らない大きさにする
+  # 枠に収まる最大の文字の大きさと、行の分け方。英単語は途中で切らない大きさにする。
+  # 最後の行が 1〜2 文字だけになる大きさは避ける（そろえても直らなければ、1 段小さくする）
   def layout(text)
-    lines = nil
+    first_fit = nil
     longest_word = text.scan(ASCII_WORD).map { |w| units(w) }.max || 0
     MAX_POINTSIZE.step(MIN_POINTSIZE, -10) do |pt|
       max_units = BOX_W / pt.to_f
       next if longest_word > max_units
       lines = wrap(text, max_units)
-      return [pt, lines] if lines.size * pt * LINE_HEIGHT <= BOX_H
+      next unless lines.size * pt * LINE_HEIGHT <= BOX_H
+      lines = balance(text, lines, max_units)
+      first_fit ||= [pt, lines]
+      return [pt, lines] if lines.size < 2 || lines.last.size >= 3
     end
-    [MIN_POINTSIZE, wrap(text, BOX_W / MIN_POINTSIZE.to_f)]
+    first_fit || [MIN_POINTSIZE, wrap(text, BOX_W / MIN_POINTSIZE.to_f)]
+  end
+
+  # 同じ行数のまま各行の長さをそろえる（最後の行が 1〜2 文字だけにならないように）
+  def balance(text, lines, max_units)
+    return lines if lines.size < 2
+    target = units(text) / lines.size
+    target.step(max_units, 0.5) do |w|
+      even = wrap(text, w)
+      return even if even.size == lines.size
+    end
+    lines
   end
 
   # ImageMagick の label: は % と \ を解釈し、先頭の @ をファイル名として読むので、そのまま書かれるようにする
@@ -129,6 +147,8 @@ module NarouCover
     end
     File.rename(tmp, path)
   end
+
+  def marker_text(title) = "#{LAYOUT_VERSION}\n#{title}"
 
   def main(argv)
     novel_dir = "/novel"
@@ -162,11 +182,11 @@ module NarouCover
       marker = File.join(dir, MARKER)
       has_marker = File.exist?(marker)
       next if !has_marker && COVER_NAMES.any? { |n| File.exist?(File.join(dir, n)) }
-      next if has_marker && File.read(marker) == title && File.exist?(File.join(dir, "cover.jpg"))
+      next if has_marker && File.read(marker) == marker_text(title) && File.exist?(File.join(dir, "cover.jpg"))
       unless dry_run
         begin
           render(magick, font, title, File.join(dir, "cover.jpg"))
-          File.write(marker, title)
+          File.write(marker, marker_text(title))
         rescue StandardError => e
           warn "[cover] 表紙を作れませんでした: ID:#{data["id"]} #{title}: #{e.message}"
           next
