@@ -59,6 +59,13 @@ class NarouCoverLayoutTest < Minitest::Test
     assert lines.size * pt * NarouCover::LINE_HEIGHT <= NarouCover::BOX_H
   end
 
+  def test_last_line_is_not_a_lone_character
+    t = "お嬢様系底辺ダンジョン配信者、配信切り忘れに気づかず同業者をボコってしまう"
+    _, lines = NarouCover.layout(t)
+    assert_equal t, lines.join
+    assert lines.last.size >= 3, lines.inspect
+  end
+
   def test_does_not_start_a_line_with_closing_punctuation
     _, lines = NarouCover.layout("あいうえおかきくけこさしすせそたちつてと、なにぬねの。" * 3)
     lines.drop(1).each { |l| refute_match(/\A[、。）」』！？ー]/, l) }
@@ -117,12 +124,17 @@ class NarouCoverRunTest < Minitest::Test
     assert st.success?, err
     assert_equal "0\t題名\n1\tCROSS\n", out
     assert File.exist?(File.join(folder(0, "【書籍化】題名～副題～"), "cover.jpg"))
-    assert_equal "題名", File.read(File.join(folder(0, "【書籍化】題名～副題～"), ".cover-title"))
+    assert_equal "#{NarouCover::LAYOUT_VERSION}\n題名", File.read(File.join(folder(0, "【書籍化】題名～副題～"), ".cover-title"))
 
     out, = run_cover
     assert_equal "", out
 
-    File.write(File.join(folder(1, "CROSS"), ".cover-title"), "古い題名")
+    File.write(File.join(folder(1, "CROSS"), ".cover-title"), "#{NarouCover::LAYOUT_VERSION}\n古い題名")
+    out, = run_cover
+    assert_equal "1\tCROSS\n", out
+
+    # 表紙の作りが変わったら（1 行目の版が違えば）作り直す。版のない古い記録も作り直す
+    File.write(File.join(folder(1, "CROSS"), ".cover-title"), "CROSS")
     out, = run_cover
     assert_equal "1\tCROSS\n", out
   end
