@@ -85,6 +85,14 @@ request_update() {
   fi
 }
 
+# WEB UI のキューに処理があれば（[0,0] 以外の [n,m] が返れば）0。応答がなければ 1
+queue_busy() {
+  local body auth=()
+  mapfile -t auth < <(auth_args)
+  body=$(curl -sS "${auth[@]}" "$NAROU_URL/api/get_queue_size" 2>/dev/null | tr -d ' \n')
+  [[ "$body" =~ ^\[[0-9]+,[0-9]+\]$ && "$body" != "[0,0]" ]]
+}
+
 # WEB UI のキューが空（[0,0]）になるまで待つ。上限を超えたら 1
 wait_queue_empty() {
   local deadline body auth=()
@@ -157,8 +165,10 @@ cover_job() {
     log "  表紙を作りました: ID:$id ${title}"
   done <<<"$out"
   (( ${#ids[@]} )) || return 0
-  if api_post /api/convert "${ids[@]}"; then
-    log "${#ids[@]} 件の変換を依頼しました（HTTP $API_CODE）"
+  # narou の /api/convert は依頼を受け付けても応答の形が崩れていて、curl は失敗とみなす。
+  # そのときはキューが空でない（変換が始まった）ことで受け付けを確かめる
+  if api_post /api/convert "${ids[@]}" || { sleep 3; queue_busy; }; then
+    log "${#ids[@]} 件の変換を依頼しました"
   else
     log "変換の依頼に失敗しました（HTTP $API_CODE）"
   fi
