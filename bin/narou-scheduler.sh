@@ -10,9 +10,13 @@
 #      それより前の未凍結の作品は凍結する（/api/freeze_off・/api/freeze_on）
 #   毎日の処理の最中に来た毎時の更新は飛ばす（同じ作品を二重に取りに行かないため）。
 #
-# 使い方: narou-scheduler.sh [--now | --daily-now]
+# 更新・毎日の処理のあとは、キューが空になってから narou-cover.rb で題名だけの表紙を作り、
+# 表紙を作った（作り直した）作品の変換を依頼する（/api/convert）。
+#
+# 使い方: narou-scheduler.sh [--now | --daily-now | --cover-now]
 #   --now        いますぐ「すべて更新」を 1 回依頼して終わる
 #   --daily-now  いますぐ毎日の処理を 1 回行って終わる
+#   --cover-now  いますぐ表紙を作り、変換を依頼して終わる
 set -uo pipefail
 
 NAROU_URL=${NAROU_URL:-http://narou:33000}
@@ -136,6 +140,30 @@ apply_freeze() {
   fi
 }
 
+# 題名だけの表紙を作り、作った作品の変換を依頼する。管理ファイルの保存中で読めなければ少し待ってやり直す
+cover_job() {
+  local i out rc id title ids=()
+  wait_queue_empty || { log "キューが空にならないため、表紙を作りません"; return 1; }
+  for i in 1 2 3 4 5; do
+    out=$(narou-cover.rb --novel-dir "$NOVEL_DIR")
+    rc=$?
+    (( rc == 3 )) || break
+    sleep 10
+  done
+  (( rc == 0 )) || { log "表紙を作れませんでした（終了コード $rc）"; return 1; }
+  while IFS=$'\t' read -r id title; do
+    [[ -n "$id" ]] || continue
+    ids+=("ids[]=$id")
+    log "  表紙を作りました: ID:$id ${title}"
+  done <<<"$out"
+  (( ${#ids[@]} )) || return 0
+  if api_post /api/convert "${ids[@]}"; then
+    log "${#ids[@]} 件の変換を依頼しました（HTTP $API_CODE）"
+  else
+    log "変換の依頼に失敗しました（HTTP $API_CODE）"
+  fi
+}
+
 daily_job() {
   log "毎日の処理を始めます（凍結済みも含めて更新 → 最終投稿から ${FREEZE_AFTER_DAYS} 日を基準に凍結を見直し）"
   log "前の処理が終わるのを待ちます"
@@ -160,8 +188,9 @@ daily_job() {
 case "${1:-}" in
   --now) request_update; exit 0 ;;
   --daily-now) daily_job; exit $? ;;
+  --cover-now) cover_job; exit $? ;;
   "") ;;
-  *) echo "Usage: $(basename "$0") [--now | --daily-now]" >&2; exit 2 ;;
+  *) echo "Usage: $(basename "$0") [--now | --daily-now | --cover-now]" >&2; exit 2 ;;
 esac
 
 log "毎日 $UPDATE_TIMES に $NAROU_URL へ更新を依頼します"
@@ -184,10 +213,13 @@ while true; do
   sleep "$wait_seconds"
   if [[ $kind == 毎日の処理 ]]; then
     daily_job
+    cover_job
     skipped=$(count_slots "$target" "$(date +%s)")
     (( skipped > 0 )) && log "毎日の処理の間に来た ${skipped} 回分の更新は飛ばしました"
   else
     request_update
+    sleep 5
+    cover_job
   fi
   sleep 1
 done

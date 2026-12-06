@@ -27,9 +27,9 @@ Encoding.default_external = Encoding::UTF_8
 module NarouCover
   WIDTH = 1600
   HEIGHT = 2560
-  BOX_W = 1360
-  BOX_H = 2200
-  MAX_POINTSIZE = 300
+  BOX_W = 1280
+  BOX_H = 2000
+  MAX_POINTSIZE = 260
   MIN_POINTSIZE = 40
   LINE_HEIGHT = 1.4
   # 行の頭に来てはいけない文字（前の行の末尾に付ける）
@@ -39,10 +39,15 @@ module NarouCover
 
   module_function
 
-  # 表紙に書く題名: 【…】を除き、最初の ～ 〜 ~ _ から後ろ（副題）を除く。空になれば、除く前の題名に戻す
+  # 宣伝・旧題の括弧（（…）は中身が宣伝・旧題のときだけ。（わたし）のような題名の一部は残す）
+  NOTICE = /旧題|完結|web版|書籍化|コミカライズ|発売|アニメ化/i
+
+  # 表紙に書く題名: 【…】《…》と宣伝・旧題の（…）を除き、最初の ～ 〜 ~ _ から後ろ（副題）を除く。空になれば、除く前の題名に戻す
   def cover_title(title)
     title = title.to_s.strip
-    no_brackets = title.gsub(/【[^】]*】/, "").gsub(/[ 　]+/, " ").strip
+    no_brackets = title.gsub(/【[^】]*】|《[^》]*》/, "")
+                       .gsub(/（[^）]*）|\([^)]*\)/) { |m| m.match?(NOTICE) ? "" : m }
+                       .gsub(/[ 　]+/, " ").strip
     main = no_brackets.sub(/[～〜~_].*\z/m, "").strip
     return main unless main.empty?
     no_brackets.delete("～〜~_").strip.then { |s| s.empty? ? title : s }
@@ -56,7 +61,7 @@ module NarouCover
   def wrap(text, max_units)
     lines = []
     cur = +""
-    text.scan(/[A-Za-z0-9][A-Za-z0-9'’:.\-!?&]*|\s+|./m).each do |tok|
+    text.scan(/#{ASCII_WORD}|\s+|./m).each do |tok|
       if tok.match?(/\A\s+\z/)
         cur << " " unless cur.empty?
         next
@@ -82,14 +87,19 @@ module NarouCover
     lines
   end
 
-  # 枠に収まる最大の文字の大きさと、行の分け方
+  ASCII_WORD = /[A-Za-z0-9][A-Za-z0-9'’:.\-!?&]*/
+
+  # 枠に収まる最大の文字の大きさと、行の分け方。英単語は途中で切らない大きさにする
   def layout(text)
     lines = nil
+    longest_word = text.scan(ASCII_WORD).map { |w| units(w) }.max || 0
     MAX_POINTSIZE.step(MIN_POINTSIZE, -10) do |pt|
-      lines = wrap(text, BOX_W / pt.to_f)
+      max_units = BOX_W / pt.to_f
+      next if longest_word > max_units
+      lines = wrap(text, max_units)
       return [pt, lines] if lines.size * pt * LINE_HEIGHT <= BOX_H
     end
-    [MIN_POINTSIZE, lines]
+    [MIN_POINTSIZE, wrap(text, BOX_W / MIN_POINTSIZE.to_f)]
   end
 
   # ImageMagick の label: は % と \ を解釈し、先頭の @ をファイル名として読むので、そのまま書かれるようにする

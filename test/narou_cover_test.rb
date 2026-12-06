@@ -18,6 +18,10 @@ class NarouCoverTitleTest < Minitest::Test
     assert_equal "たのしい異世界ハクスラ生活、あるいは超紳士的英雄譚", t("【二巻１月２５日】たのしい異世界ハクスラ生活、あるいは超紳士的英雄譚")
     assert_equal "路地裏で拾った女の子がバッドエンド後の乙女ゲームのヒロインだった件", t("【書籍化】路地裏で拾った女の子がバッドエンド後の乙女ゲームのヒロインだった件【コミカライズ】")
     assert_equal "TS転生して 最強", t("TS転生して【完結】 最強")
+    assert_equal "清楚系で売っていた底辺配信者", t("清楚系で売っていた底辺配信者 《書籍化＆コミカライズ、書籍１巻8/29より発売開始！》")
+    assert_equal "押してダメならぶっとばせ！", t("押してダメならぶっとばせ！（旧題：バッドエンド多めの魔装ハーレム物）")
+    assert_equal "聖女様", t("聖女様（ web版 ）")
+    assert_equal "私（わたし）の外伝（外伝）", t("私（わたし）の外伝（外伝）")
   end
 
   def test_removes_subtitle_after_first_separator

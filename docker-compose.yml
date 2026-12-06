@@ -54,7 +54,8 @@ services:
       NAROU_WEB_USER: ${NAROU_WEB_USER:-}
       NAROU_WEB_PASSWORD: ${NAROU_WEB_PASSWORD:-}
     volumes:
-      - ${NOVEL_DIR}:/novel:ro
+      # 書き込むのは narou-cover.rb が作品のフォルダに置く表紙（cover.jpg と .cover-title）だけ。管理ファイルは WEB UI の API 経由で変える
+      - ${NOVEL_DIR}:/novel
     depends_on:
       - narou
 
