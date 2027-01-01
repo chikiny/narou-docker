@@ -170,6 +170,7 @@ Mac のブラウザから確認したいときは、`.env` の `NAROU_BIND_ADDR`
   - 凍結すると epub-sorter はその作品の EPUB を `05_epub_end/` に振り分けます。
   - 毎日の処理の間に来た毎時の更新は飛ばします（ログに回数が出ます）。
   - 今すぐ行う: `docker compose exec scheduler narou-scheduler.sh --daily-now`（終わるまで戻りません）
+- `NAROU_UPDATE_EXCLUDE_SITES`（既定は空）にサイト名を書くと、どちらの更新でもそのサイトの作品を外します（例: `"ハーメルン"`。空白区切りで複数可）。403 が続くサイトへのアクセスを止めるときに使います。`.env` を変えたら `docker compose up -d --no-deps scheduler` で反映します。WEB UI から手で更新した分は外れません。
 
 ### アプリを新しい版に更新する
 
