@@ -10,6 +10,9 @@
 #      それより前の未凍結の作品は凍結する（/api/freeze_off・/api/freeze_on）
 #   毎日の処理の最中に来た毎時の更新は飛ばす（同じ作品を二重に取りに行かないため）。
 #
+# NAROU_UPDATE_EXCLUDE_SITES にサイト名を書くと、どちらの更新でもそのサイトの作品を外す
+# （narou-update-targets.rb で残りの作品を選び、ID を指定して依頼する）。
+#
 # 更新・毎日の処理のあとは、キューが空になってから narou-cover.rb で題名だけの表紙を作り、
 # 表紙を作った（作り直した）作品の変換を依頼する（/api/convert）。
 #
@@ -23,6 +26,7 @@ NAROU_URL=${NAROU_URL:-http://narou:33000}
 UPDATE_TIMES=${NAROU_UPDATE_TIMES:-05:00}           # 空白区切りで複数可（例: "05:00 17:00"）
 FULL_UPDATE_TIME=${NAROU_FULL_UPDATE_TIME-03:30}    # 空にすると毎日の処理をしない
 FREEZE_AFTER_DAYS=${NAROU_FREEZE_AFTER_DAYS:-30}
+EXCLUDE_SITES=${NAROU_UPDATE_EXCLUDE_SITES:-}         # 更新から外すサイト名。空白区切りで複数可（例: "ハーメルン"）
 QUEUE_WAIT_MAX=${NAROU_QUEUE_WAIT_MAX:-21600}       # キューが空になるのを待つ上限（秒）
 QUEUE_POLL_SECONDS=${NAROU_QUEUE_POLL_SECONDS:-30}
 NOVEL_DIR=${NAROU_NOVEL_DIR:-/novel}
@@ -77,8 +81,26 @@ api_post() {
   [[ "$API_CODE" == 2* ]]
 }
 
+# select_targets [--include-frozen]: 更新の依頼に付ける ids を TARGET_ARGS に入れる。外すサイトがなければ空（すべて更新）。
+# ids なしの依頼は「すべて更新」になるので、外すサイトがあるのに作品を選べなければ 1 を返し、依頼させない
+select_targets() {
+  local i out rc
+  TARGET_ARGS=()
+  [[ -n "${EXCLUDE_SITES// /}" ]] || return 0
+  for i in 1 2 3 4 5; do
+    out=$(narou-update-targets.rb --novel-dir "$NOVEL_DIR" --exclude-sites "$EXCLUDE_SITES" "$@")
+    rc=$?
+    (( rc == 3 )) || break
+    sleep 10
+  done
+  (( rc == 0 )) || { log "更新する作品を選べませんでした（終了コード $rc）"; return 1; }
+  [[ -n "$out" ]] || { log "更新する作品がありません"; return 1; }
+  mapfile -t TARGET_ARGS < <(sed 's/^/ids[]=/' <<<"$out")
+}
+
 request_update() {
-  if api_post /api/update; then
+  select_targets || { log "更新を依頼しません"; return 1; }
+  if api_post /api/update "${TARGET_ARGS[@]}"; then
     log "更新を依頼しました（HTTP $API_CODE）"
   else
     log "更新の依頼に失敗しました（HTTP $API_CODE）"
@@ -180,7 +202,8 @@ daily_job() {
   wait_queue_empty || { log "毎日の処理をやめます"; return 1; }
   local started
   started=$(date +%s)
-  if ! api_post /api/update "force=true"; then
+  select_targets --include-frozen || { log "毎日の処理をやめます"; return 1; }
+  if ! api_post /api/update "force=true" "${TARGET_ARGS[@]}"; then
     log "凍結済みも含めた更新の依頼に失敗しました（HTTP $API_CODE）。毎日の処理をやめます"
     return 1
   fi
@@ -204,6 +227,7 @@ case "${1:-}" in
 esac
 
 log "毎日 $UPDATE_TIMES に $NAROU_URL へ更新を依頼します"
+[[ -n "${EXCLUDE_SITES// /}" ]] && log "更新から外すサイト: $EXCLUDE_SITES"
 if [[ -n "$FULL_UPDATE_TIME" ]]; then
   log "毎日 $FULL_UPDATE_TIME に凍結済みも含めて更新し、凍結を見直します（最終投稿から ${FREEZE_AFTER_DAYS} 日）"
 fi
